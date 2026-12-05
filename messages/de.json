@@ -734,6 +734,16 @@
       "b8": "Verkauft nur, wenn das Buch Richtung Untergrenze fällt; seine Schließungen sind daher planmäßig Verluste. Gemessen wird es an der gehaltenen Untergrenze, nicht an der Gewinnquote.",
       "b9": "Wieder die Untergrenzen-Regel: Sie verkauft nur, wenn das Buch fällt, daher sind die meisten Schließungen planmäßig Verluste.",
       "b12": "Eine Wette darauf, dass Kursrückgänge anhalten: Sie gewinnt, solange BTC und ETH weiter fallen, und verliert, wenn sie drehen. In der Nachrechnung von November 2021 bis November 2025 verloren ihre Shorts insgesamt Geld."
-    }
+    },
+    "pageTitle": "Paper-Trading",
+    "pageSubtitle": "Jedes Paper-Buch, das nach unseren Regeln und Signalen handelt. Bücher im Solana-Testnetz platzieren dort echte Orders; die übrigen sind simuliert. Alles nach Gebühren, Slippage und Finanzierung.",
+    "fullView": "Vollständige Paper-Ansicht öffnen",
+    "signalBook": "PaperTrader (−3) im Detail",
+    "signalBookNote": "Eines der Bücher: die Signalstrategie, die nur vom Ledger bewiesene Signale eröffnet und deshalb selten handelt. Darunter ihr NAV, ihre Trades und die Live-Signale.",
+    "signalBookError": "Details von PaperTrader konnten nicht geladen werden: {error}",
+    "resultTitle": "Paper-Trading-Ergebnis, alle Bücher, letzte 30 Tage",
+    "resultParts": "Gebucht {booked} · offen {open} · angenommene Zinsen {interest}, getrennt geführt",
+    "bookLine": "{won} gewonnen · {avg} pro Trade · {trades, plural, one {# Trade} other {# Trades}}",
+    "openOnly": "{positions, plural, one {# offene Position} other {# offene Positionen}}, noch keine geschlossen"
   }
 }

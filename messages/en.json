@@ -734,6 +734,16 @@
       "b8": "Sells only as the book falls toward its floor, so its closes are losses by design; it is judged by the floor it keeps, not by its win rate.",
       "b9": "The floor rule again: it sells only as the book falls, so most of its closes are losses by design.",
       "b12": "A bet that falls continue: it wins while BTC and ETH keep falling and loses when they turn. Replayed over November 2021 to November 2025, its shorts lost money overall."
-    }
+    },
+    "pageTitle": "Paper trading",
+    "pageSubtitle": "Every paper book, trading our rules and signals. Books on the Solana test network place real orders there; the others are simulated. All net of fees, slippage and funding.",
+    "fullView": "Open the full paper view",
+    "signalBook": "PaperTrader (−3) in detail",
+    "signalBookNote": "One of the books: the signal strategy, which opens only signals the ledger has proven, so it trades rarely. Its NAV, trades and the live signals below.",
+    "signalBookError": "Could not load PaperTrader’s detail: {error}",
+    "resultTitle": "Paper trading result, all books, last 30 days",
+    "resultParts": "Booked {booked} · open now {open} · assumed interest {interest}, kept apart",
+    "bookLine": "{won} won · {avg} a trade · {trades, plural, one {# trade} other {# trades}}",
+    "openOnly": "{positions, plural, one {# open position} other {# open positions}}, none closed yet"
   }
 }

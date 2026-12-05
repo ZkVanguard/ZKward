@@ -27,7 +27,8 @@ jest.mock('@/components/dashboard/community-pool/Skeletons', () => ({ SkeletonBo
 
 import { PAPER_BOOKS, bookOnVenue, bookRunning, readPaperBooks } from '@/lib/services/paper-trader/books-summary';
 import { GET } from '@/app/api/paper-trader/books/route';
-import { combinedClosed } from '@/components/dashboard/PaperBooksTable';
+import { allBooksTotals, booksWithResults } from '@/components/dashboard/PaperBooksTable';
+import type { PaperBookSummary } from '@/lib/types/paper-books';
 
 const NOW = Date.parse('2026-11-13T18:00:00Z');
 const stats = (realizedUsd: number) => ({ trades: 3, wins: 1, losses: 2, realizedUsd, avgBp: -5, takeProfits: 0, stops: 0, timeLimits: 3 });
@@ -116,17 +117,24 @@ describe('GET /api/paper-trader/books', () => {
   });
 });
 
-describe('the table’s totals', () => {
-  it('the average trade of several records is weighted by their trades, never a plain mean of averages', () => {
-    const c = combinedClosed([
-      { trades: 49, wins: 48, realizedUsd: 3_689.26, avgBp: 785.8 },
-      { trades: 34, wins: 24, realizedUsd: 833.37, avgBp: 247.4 },
-      { trades: 0, wins: 0, realizedUsd: 0, avgBp: 0 },
-    ]);
-    expect(c).toMatchObject({ trades: 83, wins: 72 });
-    expect(c.realizedUsd).toBeCloseTo(4_522.63, 6);
-    expect(c.avgBp).toBeCloseTo((785.8 * 49 + 247.4 * 34) / 83, 9);
-    expect(combinedClosed([])).toEqual({ trades: 0, wins: 0, realizedUsd: 0, avgBp: 0 });
+describe('the paper result', () => {
+  const book = (id: number, running: boolean, trades: number, realizedUsd: number, openPnlUsd = 0, positions = 0, interestUsd?: number): PaperBookSummary => ({
+    portfolioId: id, name: `b${id}`, tests: '', running, venue: false,
+    closed: { trades, wins: 0, realizedUsd, avgBp: 0, byAsset: [] },
+    open: { positions, notionalUsd: 0, openPnlUsd },
+    ...(interestUsd === undefined ? {} : { interestUsd }),
+  });
+  // Production on 2026-12-05: the short book's profit, three stopped books' losses, the core book in cash.
+  const books = [book(-3, true, 0, 0), book(-7, false, 64, -80), book(-8, false, 26, -4_592), book(-9, false, 82, -2_760),
+    book(-11, true, 0, 0, 0, 0, 263), book(-12, true, 98, 6_799, 3_403, 38, 187)];
+
+  it('totals all books in money only: booked plus open is the trading result, interest kept apart', () => {
+    expect(allBooksTotals(books)).toEqual({ trades: 270, bookedUsd: -633, openUsd: 3_403, interestUsd: 450, resultUsd: 2_770 });
+  });
+
+  it('lists every book with a result, running books first, the stopped ones after and never dropped', () => {
+    expect(booksWithResults(books).map((b) => b.portfolioId)).toEqual([-12, -7, -9, -8]);
+    expect(booksWithResults([book(-12, true, 0, 0, 5, 2)]).map((b) => b.portfolioId)).toEqual([-12]); // open only
   });
 });
 
