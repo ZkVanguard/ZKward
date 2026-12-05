@@ -194,8 +194,8 @@ export async function runLeadBook(book: LeadBook, now: number = Date.now()): Pro
   // On the venue, the rows and the venue hold the same position before anything trades.
   if (venue) {
     const rec = await reconcileVenueBook(book.portfolioId, positions.filter((p) => p.venue), now);
-    for (const { lot, result } of rec.closed) {
-      const settled = await settleHedgeRow({ orderId: lot.orderId, pos: lot.position, result, reason: 'horizon-expiry', analytics: false, extraMeta: { holdMin: book.holdMin, execution: VENUE_EXECUTION } });
+    for (const { lot, result, reason } of rec.closed) {
+      const settled = await settleHedgeRow({ orderId: lot.orderId, pos: lot.position, result, reason: reason ?? 'horizon-expiry', analytics: false, extraMeta: { holdMin: book.holdMin, execution: VENUE_EXECUTION } });
       positions = positions.filter((p) => p.orderId !== lot.orderId);
       if (settled !== false) count(result.realizedPnlUsd);
     }

@@ -203,8 +203,8 @@ export async function runTrendTick(now: number = Date.now(), closesOf: typeof da
     }
     if (lots.some((l) => !l.venue)) return { ...summary, skipped: 'moving to the venue' };
     const rec = await reconcileVenueBook(TREND_PORTFOLIO_ID, lots, now);
-    for (const { lot, result } of rec.closed) {
-      await settleHedgeRow({ orderId: lot.orderId, pos: lot.position, result, reason: 'trend-off', analytics: false });
+    for (const { lot, result, reason } of rec.closed) {
+      await settleHedgeRow({ orderId: lot.orderId, pos: lot.position, result, reason: reason ?? 'trend-off', analytics: false });
       lots = lots.filter((l) => l.orderId !== lot.orderId);
       summary.sold += 1;
     }
