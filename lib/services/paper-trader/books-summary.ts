@@ -54,14 +54,14 @@ export function bookRunning(def: PaperBookDef, env: NodeJS.ProcessEnv = process.
 
 /** Closed trades over the last `hours`, open positions now. Throws when any figure cannot be read. */
 export async function readPaperBooks(hours = 720, now: number = Date.now()): Promise<PaperBookSummary[]> {
-  const [{ query }, { bookRowStats }, { getCronStateStrict }] = await Promise.all([
+  const [{ query }, { bookRowStats, bookRowStatsByAsset }, { getCronStateStrict }] = await Promise.all([
     import('@/lib/db/postgres'),
     import('@/lib/db/book-row-stats'),
     import('@/lib/db/cron-state'),
   ]);
   const sinceMs = now - Math.min(Math.max(1, hours), 8760) * 3_600_000;
   const ids = PAPER_BOOKS.map((b) => b.id);
-  const [open, stats, interest] = await Promise.all([
+  const [open, stats, byAsset, interest] = await Promise.all([
     query<{ portfolio_id: number; n: number; notional: number; pnl: number }>(
       `SELECT portfolio_id, COUNT(*)::int AS n,
               COALESCE(SUM(notional_value), 0)::float8 AS notional,
@@ -72,6 +72,7 @@ export async function readPaperBooks(hours = 720, now: number = Date.now()): Pro
       [ids],
     ),
     Promise.all(ids.map((id) => bookRowStats(id, sinceMs))),
+    bookRowStatsByAsset(ids, sinceMs),
     Promise.all(PAPER_BOOKS.map((b) => (b.interestKey ? getCronStateStrict<{ interestUsd?: number }>(b.interestKey) : null))),
   ]);
   return PAPER_BOOKS.map((b, i) => {
@@ -84,7 +85,10 @@ export async function readPaperBooks(hours = 720, now: number = Date.now()): Pro
       tests: b.tests,
       running: bookRunning(b),
       venue: bookOnVenue(b.id),
-      closed: { trades: s.trades, wins: s.wins, realizedUsd: s.realizedUsd, avgBp: s.avgBp },
+      closed: {
+        trades: s.trades, wins: s.wins, realizedUsd: s.realizedUsd, avgBp: s.avgBp,
+        byAsset: byAsset.filter((a) => a.portfolioId === b.id).map(({ asset, trades, wins, realizedUsd, avgBp }) => ({ asset, trades, wins, realizedUsd, avgBp })),
+      },
       open: { positions: Number(o?.n ?? 0), notionalUsd: Number(o?.notional ?? 0), openPnlUsd: Number(o?.pnl ?? 0) },
       ...(b.interestKey ? { interestUsd: Number(interest[i]?.interestUsd ?? 0) } : {}),
     };

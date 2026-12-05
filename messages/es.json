@@ -706,6 +706,8 @@
     "off": "Apagado",
     "onVenue": "Testnet de Solana",
     "trades": "Operaciones (30 d)",
+    "won": "Tasa de acierto",
+    "avgTrade": "Operación media",
     "booked": "Cerrado (30 d)",
     "open": "Abierto ahora",
     "openOn": "sobre {notional}",
@@ -713,6 +715,7 @@
     "result": "Resultado de trading",
     "total": "Todos los libros",
     "note": "El resultado de trading es lo cerrado más lo abierto. El interés se supone al 4 % anual sobre el efectivo ocioso, aún no se gana en ningún sitio y nunca se cuenta en el resultado de trading.",
+    "readNote": "Una tasa de acierto nunca se lee sola: va con la operación media y el dinero. La operación media es el resultado de cada operación después de todos los costes, en puntos básicos de su tamaño (100 bp = 1 %). Una tasa cercana a la mitad con una media a pocos bp de cero no es ventaja; un libro que solo vende cuando el mercado cae gana poco, por diseño; un libro en corto gana a menudo mientras el mercado cae.",
     "error": "No se pudieron cargar los libros: {error}",
     "tests": {
       "b3": "Estrategia de señales; solo abre señales que el registro ha probado",
@@ -726,6 +729,21 @@
       "b11": "La regla de suelo con filtro de tendencia; el efectivo gana un 4 % supuesto",
       "b12": "Vende en corto BTC y ETH mientras caen; el efectivo gana un 4 % supuesto",
       "b13": "La señal combinada, operada solo mientras esté probada por encima del coste; cierre a los 60 minutos"
-    }
+    },
+    "reading": {
+      "b8": "Solo vende cuando el libro cae hacia su suelo, así que sus cierres son pérdidas por diseño; se juzga por el suelo que mantiene, no por su tasa de acierto.",
+      "b9": "De nuevo la regla del suelo: solo vende cuando el libro cae, así que la mayoría de sus cierres son pérdidas por diseño.",
+      "b12": "Una apuesta a que las caídas continúan: gana mientras BTC y ETH siguen cayendo y pierde cuando se dan la vuelta. Recalculada de noviembre de 2021 a noviembre de 2025, sus cortos perdieron dinero en conjunto."
+    },
+    "pageTitle": "Trading simulado",
+    "pageSubtitle": "Todos los libros simulados, operando con nuestras reglas y señales. Los libros en la red de pruebas de Solana colocan allí órdenes reales; los demás son simulados. Todo neto de comisiones, deslizamiento y financiación.",
+    "fullView": "Abrir la vista completa",
+    "signalBook": "PaperTrader (−3) en detalle",
+    "signalBookNote": "Uno de los libros: la estrategia de señales, que solo abre señales que el registro ha probado, por lo que opera poco. Abajo, su NAV, sus operaciones y las señales en vivo.",
+    "signalBookError": "No se pudo cargar el detalle de PaperTrader: {error}",
+    "resultTitle": "Resultado del trading simulado, todos los libros, últimos 30 días",
+    "resultParts": "Cerrado {booked} · abierto {open} · interés supuesto {interest}, aparte",
+    "bookLine": "{won} ganadas · {avg} por operación · {trades, plural, one {# operación} other {# operaciones}}",
+    "openOnly": "{positions, plural, one {# posición abierta} other {# posiciones abiertas}}, ninguna cerrada aún"
   }
 }

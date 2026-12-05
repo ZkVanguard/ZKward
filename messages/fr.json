@@ -706,6 +706,8 @@
     "off": "Arrêté",
     "onVenue": "Testnet Solana",
     "trades": "Opérations (30 j)",
+    "won": "Taux de réussite",
+    "avgTrade": "Opération moyenne",
     "booked": "Réalisé (30 j)",
     "open": "Ouvert",
     "openOn": "sur {notional}",
@@ -713,6 +715,7 @@
     "result": "Résultat de trading",
     "total": "Tous les portefeuilles",
     "note": "Le résultat de trading est le réalisé plus l’ouvert. Les intérêts sont supposés à 4 % par an sur la trésorerie inutilisée, ne sont encore gagnés nulle part et ne comptent jamais dans le résultat de trading.",
+    "readNote": "Un taux de réussite ne se lit jamais seul : il va avec l’opération moyenne et l’argent. L’opération moyenne est le résultat de chaque opération après tous les coûts, en points de base de sa taille (100 bp = 1 %). Un taux proche de la moitié avec une moyenne à quelques bp de zéro n’est pas un avantage ; un portefeuille qui ne vend que lorsque le marché baisse gagne rarement, par construction ; un portefeuille vendeur gagne souvent tant que le marché baisse.",
     "error": "Impossible de charger les portefeuilles : {error}",
     "tests": {
       "b3": "Stratégie de signaux ; n’ouvre que les signaux prouvés par le registre",
@@ -726,6 +729,21 @@
       "b11": "La règle plancher avec filtre de tendance ; la trésorerie rapporte 4 % supposés",
       "b12": "Vend BTC et ETH à découvert tant qu’ils baissent ; la trésorerie rapporte 4 % supposés",
       "b13": "Le signal combiné, négocié seulement tant qu’il est prouvé au-dessus du coût ; clôture à 60 minutes"
-    }
+    },
+    "reading": {
+      "b8": "Ne vend que lorsque le portefeuille baisse vers son plancher : ses clôtures sont donc des pertes par construction. On le juge au plancher qu’il tient, pas à son taux de réussite.",
+      "b9": "Encore la règle du plancher : elle ne vend que lorsque le portefeuille baisse, donc la plupart de ses clôtures sont des pertes par construction.",
+      "b12": "Un pari sur la poursuite de la baisse : il gagne tant que BTC et ETH continuent de baisser et perd quand ils repartent. Rejoué de novembre 2021 à novembre 2025, ses ventes à découvert ont perdu de l’argent au total."
+    },
+    "pageTitle": "Trading simulé",
+    "pageSubtitle": "Chaque portefeuille simulé, qui négocie selon nos règles et nos signaux. Les portefeuilles sur le réseau de test Solana y passent de vrais ordres ; les autres sont simulés. Le tout net de frais, de glissement et de financement.",
+    "fullView": "Ouvrir la vue complète",
+    "signalBook": "PaperTrader (−3) en détail",
+    "signalBookNote": "Un des portefeuilles : la stratégie de signaux, qui n’ouvre que les signaux prouvés par le registre et négocie donc rarement. Ci-dessous, sa valeur liquidative, ses opérations et les signaux en direct.",
+    "signalBookError": "Impossible de charger le détail de PaperTrader : {error}",
+    "resultTitle": "Résultat du trading simulé, tous les portefeuilles, 30 derniers jours",
+    "resultParts": "Réalisé {booked} · ouvert {open} · intérêts supposés {interest}, à part",
+    "bookLine": "{won} gagnées · {avg} par opération · {trades, plural, one {# opération} other {# opérations}}",
+    "openOnly": "{positions, plural, one {# position ouverte} other {# positions ouvertes}}, aucune clôturée"
   }
 }

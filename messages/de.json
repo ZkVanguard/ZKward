@@ -706,6 +706,8 @@
     "off": "Aus",
     "onVenue": "Solana-Testnetz",
     "trades": "Trades (30 T)",
+    "won": "Gewinnquote",
+    "avgTrade": "Ø Trade",
     "booked": "Gebucht (30 T)",
     "open": "Jetzt offen",
     "openOn": "auf {notional}",
@@ -713,6 +715,7 @@
     "result": "Handelsergebnis",
     "total": "Alle Bücher",
     "note": "Das Handelsergebnis ist Gebuchtes plus Offenes. Zinsen werden mit 4 % pro Jahr auf ungenutztes Guthaben angenommen, sind noch nirgends verdient und zählen nie zum Handelsergebnis.",
+    "readNote": "Eine Gewinnquote nie allein lesen, sondern mit dem durchschnittlichen Trade und dem Geld. Der durchschnittliche Trade ist das Ergebnis jedes Trades nach allen Kosten, in Basispunkten seiner Größe (100 bp = 1 %). Eine Quote um die Hälfte mit einem Durchschnitt wenige bp von null ist kein Vorteil; ein Buch, das nur bei fallendem Markt verkauft, gewinnt planmäßig selten; ein Short-Buch gewinnt oft, solange der Markt fällt.",
     "error": "Bücher konnten nicht geladen werden: {error}",
     "tests": {
       "b3": "Signalstrategie; eröffnet nur Signale, die das Ledger belegt hat",
@@ -726,6 +729,21 @@
       "b11": "Die Floor-Regel mit Trendfilter; Guthaben erhält angenommene 4 %",
       "b12": "Shortet BTC und ETH, solange sie fallen; Guthaben erhält angenommene 4 %",
       "b13": "Das kombinierte Signal, nur gehandelt, solange es über den Kosten belegt ist; Ausstieg nach 60 Minuten"
-    }
+    },
+    "reading": {
+      "b8": "Verkauft nur, wenn das Buch Richtung Untergrenze fällt; seine Schließungen sind daher planmäßig Verluste. Gemessen wird es an der gehaltenen Untergrenze, nicht an der Gewinnquote.",
+      "b9": "Wieder die Untergrenzen-Regel: Sie verkauft nur, wenn das Buch fällt, daher sind die meisten Schließungen planmäßig Verluste.",
+      "b12": "Eine Wette darauf, dass Kursrückgänge anhalten: Sie gewinnt, solange BTC und ETH weiter fallen, und verliert, wenn sie drehen. In der Nachrechnung von November 2021 bis November 2025 verloren ihre Shorts insgesamt Geld."
+    },
+    "pageTitle": "Paper-Trading",
+    "pageSubtitle": "Jedes Paper-Buch, das nach unseren Regeln und Signalen handelt. Bücher im Solana-Testnetz platzieren dort echte Orders; die übrigen sind simuliert. Alles nach Gebühren, Slippage und Finanzierung.",
+    "fullView": "Vollständige Paper-Ansicht öffnen",
+    "signalBook": "PaperTrader (−3) im Detail",
+    "signalBookNote": "Eines der Bücher: die Signalstrategie, die nur vom Ledger bewiesene Signale eröffnet und deshalb selten handelt. Darunter ihr NAV, ihre Trades und die Live-Signale.",
+    "signalBookError": "Details von PaperTrader konnten nicht geladen werden: {error}",
+    "resultTitle": "Paper-Trading-Ergebnis, alle Bücher, letzte 30 Tage",
+    "resultParts": "Gebucht {booked} · offen {open} · angenommene Zinsen {interest}, getrennt geführt",
+    "bookLine": "{won} gewonnen · {avg} pro Trade · {trades, plural, one {# Trade} other {# Trades}}",
+    "openOnly": "{positions, plural, one {# offene Position} other {# offene Positionen}}, noch keine geschlossen"
   }
 }

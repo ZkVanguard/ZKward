@@ -706,6 +706,8 @@
     "off": "Desligado",
     "onVenue": "Testnet da Solana",
     "trades": "Operações (30 d)",
+    "won": "Taxa de acerto",
+    "avgTrade": "Operação média",
     "booked": "Realizado (30 d)",
     "open": "Aberto agora",
     "openOn": "sobre {notional}",
@@ -713,6 +715,7 @@
     "result": "Resultado de trading",
     "total": "Todos os livros",
     "note": "O resultado de trading é o realizado mais o aberto. Os juros são presumidos a 4% ao ano sobre o caixa ocioso, ainda não são ganhos em lugar nenhum e nunca entram no resultado de trading.",
+    "readNote": "Uma taxa de acerto nunca se lê sozinha: vai com a operação média e o dinheiro. A operação média é o resultado de cada operação depois de todos os custos, em pontos-base do seu tamanho (100 bp = 1%). Uma taxa perto da metade com uma média a poucos bp de zero não é vantagem; um livro que só vende quando o mercado cai ganha pouco, por desenho; um livro vendido ganha muitas vezes enquanto o mercado cai.",
     "error": "Não foi possível carregar os livros: {error}",
     "tests": {
       "b3": "Estratégia de sinais; abre apenas sinais que o registro comprovou",
@@ -726,6 +729,21 @@
       "b11": "A regra de piso com filtro de tendência; o caixa rende 4% presumidos",
       "b12": "Vende BTC e ETH a descoberto enquanto caem; o caixa rende 4% presumidos",
       "b13": "O sinal combinado, operado só enquanto comprovado acima do custo; fechamento aos 60 minutos"
-    }
+    },
+    "reading": {
+      "b8": "Só vende quando o livro cai em direção ao piso, por isso seus fechamentos são perdas por desenho; é julgado pelo piso que mantém, não pela taxa de acerto.",
+      "b9": "De novo a regra do piso: só vende quando o livro cai, por isso a maioria dos fechamentos são perdas por desenho.",
+      "b12": "Uma aposta de que as quedas continuam: ganha enquanto BTC e ETH seguem caindo e perde quando eles viram. Recalculadas de novembro de 2021 a novembro de 2025, suas posições vendidas perderam dinheiro no total."
+    },
+    "pageTitle": "Trading simulado",
+    "pageSubtitle": "Todos os livros simulados, operando com nossas regras e sinais. Os livros na rede de teste da Solana enviam ordens reais lá; os demais são simulados. Tudo líquido de taxas, slippage e financiamento.",
+    "fullView": "Abrir a visão completa",
+    "signalBook": "PaperTrader (−3) em detalhe",
+    "signalBookNote": "Um dos livros: a estratégia de sinais, que só abre sinais comprovados pelo registro e por isso opera pouco. Abaixo, seu NAV, suas operações e os sinais ao vivo.",
+    "signalBookError": "Não foi possível carregar o detalhe do PaperTrader: {error}",
+    "resultTitle": "Resultado do trading simulado, todos os livros, últimos 30 dias",
+    "resultParts": "Realizado {booked} · aberto {open} · juros supostos {interest}, à parte",
+    "bookLine": "{won} ganhas · {avg} por operação · {trades, plural, one {# operação} other {# operações}}",
+    "openOnly": "{positions, plural, one {# posição aberta} other {# posições abertas}}, nenhuma fechada ainda"
   }
 }

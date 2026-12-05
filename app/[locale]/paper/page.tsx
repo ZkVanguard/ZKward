@@ -1,18 +1,13 @@
 'use client';
 
 /**
- * /paper — public paper-trader dashboard.
- *
- * Answers ONE question: does the aggregator's signal source have edge
- * net of realistic BlueFin-parity fees at $100k scale? Shows paper NAV
- * over time vs $100k buy-hold baseline, active position, closed-trade
- * table, per-asset breakdown, and the live signal snapshot the trader
- * is scoring against.
- *
- * Data source: /api/paper-trader/status (public, no auth).
- * Piggybacked on the polymarket-edge-trader 5-min tick.
+ * /paper — the public paper page. It leads with the result of every paper book and the books table
+ * (/api/paper-trader/books), shown whether or not the signal book's own read answers. Below them, PaperTrader's
+ * (−3) detail: its NAV over time against its start, active positions, closed trades, per-coin breakdown and the
+ * live signals it scores (/api/paper-trader/status).
  */
 import { useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { paperStatusQuery } from '@/lib/hooks/paper-status-query';
 import { usePerAssetSignals } from '@/lib/hooks/useLiveSignals';
@@ -28,7 +23,7 @@ import {
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
 import { ClosedTradeList } from '@/components/dashboard/ClosedTradeList';
-import { PaperBooksTable } from '@/components/dashboard/PaperBooksTable';
+import { PaperBooksTable, PaperResult } from '@/components/dashboard/PaperBooksTable';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler, Legend);
 
@@ -105,6 +100,7 @@ function fmtDur(seconds: number): string {
 }
 
 export default function PaperTraderPage() {
+  const t = useTranslations('paperBooks');
   // Same cache entry as the dashboard's paper panel; pauses while hidden.
   const statusQuery = useQuery(paperStatusQuery<Status>());
   const status = statusQuery.data ?? null;
@@ -140,20 +136,34 @@ export default function PaperTraderPage() {
     };
   }, [status]);
 
+  // Every paper book first, whatever the signal book's own read does.
+  const top = (
+    <>
+      <header>
+        <h1 className="text-[28px] sm:text-[34px] md:text-[42px] font-display font-semibold tracking-[-0.03em] leading-[1.1] text-label-primary">{t('pageTitle')}</h1>
+        <p className="text-label-secondary mt-1">{t('pageSubtitle')}</p>
+      </header>
+      <PaperResult />
+      <PaperBooksTable />
+      <h2 className="text-xl sm:text-2xl font-semibold text-label-primary pt-2">{t('signalBook')}</h2>
+    </>
+  );
+
   if (loading && !status) {
     return (
       <div className="min-h-screen bg-system-bg-primary text-label-primary pt-20 sm:pt-24 px-4 sm:px-6 md:px-8 pb-16">
-        {/* Heights match the loaded page on desktop (header 140, cards 118,
-            chart card 362): a placeholder of another size moved everything
-            below it when the data arrived (layout shift 0.176). */}
-        <div className="max-w-6xl mx-auto space-y-6 animate-pulse">
-          <div className="h-20 md:h-[140px] w-2/3 bg-system-bg-secondary rounded-ios" />
+        <div className="max-w-6xl mx-auto space-y-6">
+          {top}
+          {/* Heights match the loaded section on desktop (cards 118, chart card 362): a placeholder of another
+              size moved everything below it when the data arrived. */}
+          <div className="space-y-6 animate-pulse">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {[0,1,2,3].map(i => (
               <div key={i} className="h-28 md:h-[118px] bg-system-bg-secondary rounded-ios-xl border border-separator-opaque/30" />
             ))}
           </div>
           <div className="h-72 md:h-[362px] bg-system-bg-secondary rounded-ios-xl border border-separator-opaque/30" />
+          </div>
         </div>
       </div>
     );
@@ -162,9 +172,9 @@ export default function PaperTraderPage() {
   if (error && !status) {
     return (
       <div className="min-h-screen bg-system-bg-primary text-label-primary pt-20 sm:pt-24 px-4 sm:px-6 md:px-8 pb-16">
-        <div className="max-w-6xl mx-auto">
-          <h1 className="text-2xl mb-4">Signal Stack in Production</h1>
-          <div className="text-red-700">Failed to load: {error}</div>
+        <div className="max-w-6xl mx-auto space-y-6">
+          {top}
+          <div className="text-red-700">{t('signalBookError', { error })}</div>
         </div>
       </div>
     );
@@ -177,19 +187,15 @@ export default function PaperTraderPage() {
   return (
     <div className="min-h-screen bg-system-bg-primary text-label-primary pt-20 sm:pt-24 px-4 sm:px-6 md:px-8 pb-16">
       <div className="max-w-6xl mx-auto space-y-6">
-        <header>
-          <h1 className="text-[28px] sm:text-[34px] md:text-[42px] font-display font-semibold tracking-[-0.03em] leading-[1.1] text-label-primary">Signal Stack in Production</h1>
-          <p className="text-label-secondary mt-1">
-            A $100,000 simulated book that trades on our signals, net of fees, slippage and funding.
-          </p>
+        {top}
+        <div>
+          <p className="text-label-secondary">{t('signalBookNote')}</p>
           <p className="text-xs text-label-tertiary mt-2">
             Last tick: {status.lastTickAt ? new Date(status.lastTickAt).toLocaleString() : 'never'}
             &nbsp;·&nbsp; Chain: {status.config.chain}
             &nbsp;·&nbsp; Universe: {status.config.universe.join(', ')}
           </p>
-        </header>
-
-        <PaperBooksTable />
+        </div>
 
         {/* Top-line NAV */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

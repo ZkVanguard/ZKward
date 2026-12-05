@@ -58,6 +58,38 @@ export async function bookRowStats(portfolioId: number, sinceMs: number): Promis
   }
 }
 
+export interface BookAssetStats {
+  portfolioId: number;
+  asset: string;
+  trades: number;
+  wins: number;
+  realizedUsd: number;
+  avgBp: number;
+}
+
+/** Closed trades of the given books since `sinceMs`, per book and coin, counted as bookRowStats counts them. Throws when the read fails. */
+export async function bookRowStatsByAsset(portfolioIds: readonly number[], sinceMs: number): Promise<BookAssetStats[]> {
+  const rows = await query<{ portfolio_id: number; asset: string; n: number; wins: number; realized: number; avg_bp: number }>(
+    `SELECT portfolio_id, asset, COUNT(*)::int AS n,
+            SUM((realized_pnl > 0)::int)::int AS wins,
+            COALESCE(SUM(realized_pnl), 0)::float8 AS realized,
+            COALESCE(AVG(realized_pnl / NULLIF(notional_value, 0) * 10000), 0)::float8 AS avg_bp
+       FROM hedges
+      WHERE portfolio_id = ANY($1) AND status = 'closed' AND closed_at > to_timestamp($2 / 1000.0)
+      GROUP BY portfolio_id, asset
+      ORDER BY portfolio_id, asset`,
+    [portfolioIds, sinceMs],
+  );
+  return rows.map((r) => ({
+    portfolioId: Number(r.portfolio_id),
+    asset: r.asset,
+    trades: Number(r.n),
+    wins: Number(r.wins),
+    realizedUsd: Number(r.realized),
+    avgBp: Number(r.avg_bp),
+  }));
+}
+
 export interface BookOpenPosition {
   portfolioId: number;
   asset: string;

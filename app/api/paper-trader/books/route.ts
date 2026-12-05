@@ -24,4 +24,4 @@ async function handleGet(): Promise<Response> {
   }
 }
 
-export const GET = withOriginCache({ name: 'paper-books', freshSec: 60 }, handleGet);
+export const GET = withOriginCache({ name: 'paper-books:v2', freshSec: 60 }, handleGet);

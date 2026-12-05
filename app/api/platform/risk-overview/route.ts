@@ -90,17 +90,6 @@ interface RiskOverviewResponse {
     last24hCount: number;
     recentFeed: ZkAttestationRow[];
   };
-  paperTrader?: {
-    navUsd: number;
-    startingNavUsd: number;
-    cumRealizedUsd: number;
-    trades: number;
-    wins: number;
-    losses: number;
-    winRatePct: number;
-    lastTickIso: string | null;
-    activePositionsCount: number;
-  };
   agents: {
     cycle: {
       ranAt: string | null;
@@ -656,48 +645,13 @@ async function getHedgeHistorySection(): Promise<RiskOverviewResponse['hedgeHist
   }
 }
 
-async function getPaperTraderSection(): Promise<RiskOverviewResponse['paperTrader']> {
-  try {
-    const [{ getCronState }, { KEY_NAV, KEY_STATS, KEY_LAST_RUN, KEY_SESSION_STARTED_AT, PAPER_STARTING_NAV, PAPER_PORTFOLIO_ID }, { loadActivePositions }, { bookRowStats }] = await Promise.all([
-      import('@/lib/db/cron-state'),
-      import('@/lib/services/paper-trader/config'),
-      import('@/lib/services/paper-trader/concurrent'),
-      import('@/lib/db/book-row-stats'),
-    ]);
-    const [nav, stats, lastRun, positions, sessionStart] = await Promise.all([
-      getCronState<number>(KEY_NAV),
-      getCronState<{ trades: number; wins: number; losses: number; cumRealizedUsd: number }>(KEY_STATS),
-      getCronState<number>(KEY_LAST_RUN),
-      loadActivePositions().catch(() => []),
-      getCronState<number>(KEY_SESSION_STARTED_AT),
-    ]);
-    // The trade record comes from the rows; the counter is only a fallback.
-    const rows = await bookRowStats(PAPER_PORTFOLIO_ID, Number(sessionStart) || 0);
-    const trades = rows?.trades ?? stats?.trades ?? 0;
-    const wins = rows?.wins ?? stats?.wins ?? 0;
-    return {
-      navUsd: Number(nav ?? PAPER_STARTING_NAV),
-      startingNavUsd: PAPER_STARTING_NAV,
-      cumRealizedUsd: Number(rows?.realizedUsd ?? stats?.cumRealizedUsd ?? 0),
-      trades,
-      wins,
-      losses: rows?.losses ?? stats?.losses ?? 0,
-      winRatePct: trades > 0 ? Math.round((wins / trades) * 1000) / 10 : 0,
-      lastTickIso: lastRun ? new Date(lastRun).toISOString() : null,
-      activePositionsCount: positions.length,
-    };
-  } catch {
-    return undefined;
-  }
-}
-
 
 async function handleGet(request: NextRequest): Promise<NextResponse<RiskOverviewResponse | { error: string }>> {
   const limited = readLimiter.check(request);
   if (limited) return limited as NextResponse<RiskOverviewResponse | { error: string }>;
 
   try {
-    const [pool, hedges, venueLocked, cronHealth, zkAttestations, defense, incidents, composition, hedgeHistory, paperTrader, agents] = await Promise.all([
+    const [pool, hedges, venueLocked, cronHealth, zkAttestations, defense, incidents, composition, hedgeHistory, agents] = await Promise.all([
       getPoolMetrics(),
       getActiveHedges(),
       getVenueLockedHedges(),
@@ -707,7 +661,6 @@ async function handleGet(request: NextRequest): Promise<NextResponse<RiskOvervie
       getIncidentsSection(),
       getCompositionSection(),
       getHedgeHistorySection(),
-      getPaperTraderSection(),
       getAgentSection(),
     ]);
     const netCapital = pool.netCapital;
@@ -752,7 +705,6 @@ async function handleGet(request: NextRequest): Promise<NextResponse<RiskOvervie
       incidents,
       composition,
       hedgeHistory,
-      paperTrader,
     };
 
     return NextResponse.json(response, {
