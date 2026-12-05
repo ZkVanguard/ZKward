@@ -1,7 +1,8 @@
 /**
  * Every paper book in one read, for the chat, the paper page and the scoreboard:
- * all books listed, the off switch shown, open rows and interest read, a failed
- * read an error (never a table of zeros), and every book described in all 13 locales.
+ * all books listed, the off switch shown, open rows and interest read, each book's
+ * closed trades split by coin, a failed read an error (never a table of zeros),
+ * and every book described in all 13 locales.
  */
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import fs from 'fs';
@@ -10,13 +11,23 @@ import path from 'path';
 const query = jest.fn<(sql: string, params: unknown[]) => Promise<unknown[]>>();
 jest.mock('@/lib/db/postgres', () => ({ query: (sql: string, p: unknown[]) => query(sql, p) }));
 const bookRowStats = jest.fn<(id: number, since: number) => Promise<unknown>>();
-jest.mock('@/lib/db/book-row-stats', () => ({ bookRowStats: (id: number, since: number) => bookRowStats(id, since) }));
+const bookRowStatsByAsset = jest.fn<(ids: number[], since: number) => Promise<unknown[]>>();
+jest.mock('@/lib/db/book-row-stats', () => ({
+  bookRowStats: (id: number, since: number) => bookRowStats(id, since),
+  bookRowStatsByAsset: (ids: number[], since: number) => bookRowStatsByAsset(ids, since),
+}));
 const state: Record<string, unknown> = {};
 jest.mock('@/lib/db/cron-state', () => ({ getCronStateStrict: async (k: string) => state[k] ?? null }));
 jest.mock('@/lib/utils/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
+// The table's arithmetic is tested without rendering it.
+jest.mock('next-intl', () => ({ useTranslations: () => () => '' }));
+jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({}) }));
+jest.mock('@/lib/hooks/paper-status-query', () => ({ paperBooksQuery: () => ({}) }));
+jest.mock('@/components/dashboard/community-pool/Skeletons', () => ({ SkeletonBox: () => null }));
 
 import { PAPER_BOOKS, bookOnVenue, bookRunning, readPaperBooks } from '@/lib/services/paper-trader/books-summary';
 import { GET } from '@/app/api/paper-trader/books/route';
+import { combinedClosed } from '@/components/dashboard/PaperBooksTable';
 
 const NOW = Date.parse('2026-11-13T18:00:00Z');
 const stats = (realizedUsd: number) => ({ trades: 3, wins: 1, losses: 2, realizedUsd, avgBp: -5, takeProfits: 0, stops: 0, timeLimits: 3 });
@@ -26,6 +37,11 @@ beforeEach(() => {
   for (const k of Object.keys(state)) delete state[k];
   query.mockResolvedValue([{ portfolio_id: -12, n: 28, notional: 28_000, pnl: -27.4 }]);
   bookRowStats.mockImplementation(async (id: number) => stats(id === -8 ? -5_241.47 : 0));
+  bookRowStatsByAsset.mockResolvedValue([
+    { portfolioId: -12, asset: 'BTC', trades: 49, wins: 48, realizedUsd: 3_689.26, avgBp: 785.8 },
+    { portfolioId: -12, asset: 'ETH', trades: 34, wins: 24, realizedUsd: 833.37, avgBp: 247.4 },
+    { portfolioId: -7, asset: 'BTC', trades: 64, wins: 29, realizedUsd: 45.14, avgBp: 7.1 },
+  ]);
   state['core-trader:state'] = { interestUsd: 21.2 };
   state['short-trader:state'] = { interestUsd: 0.04 };
 });
@@ -42,6 +58,22 @@ describe('readPaperBooks', () => {
     expect(books.find((b) => b.name === 'CoreTrader')!.interestUsd).toBe(21.2);
     expect(books.find((b) => b.name === 'FloorTrader')!.interestUsd).toBeUndefined();
     expect(books.find((b) => b.name === 'FloorTrader')!.closed.realizedUsd).toBe(-5_241.47);
+  });
+
+  it('splits each book’s closed trades by coin, and only its own', async () => {
+    const books = await readPaperBooks(720, NOW);
+    expect(bookRowStatsByAsset).toHaveBeenCalledWith([-3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13], NOW - 720 * 3_600_000);
+    expect(books.find((b) => b.portfolioId === -12)!.closed.byAsset).toEqual([
+      { asset: 'BTC', trades: 49, wins: 48, realizedUsd: 3_689.26, avgBp: 785.8 },
+      { asset: 'ETH', trades: 34, wins: 24, realizedUsd: 833.37, avgBp: 247.4 },
+    ]);
+    expect(books.find((b) => b.portfolioId === -7)!.closed.byAsset).toHaveLength(1);
+    expect(books.find((b) => b.portfolioId === -3)!.closed.byAsset).toEqual([]);
+  });
+
+  it('a failed per-coin read is an error too', async () => {
+    bookRowStatsByAsset.mockRejectedValue(new Error('db down'));
+    await expect(readPaperBooks(720, NOW)).rejects.toThrow('db down');
   });
 
   it('a book whose off switch is set reads as off; a book without a switch always runs', async () => {
@@ -84,6 +116,20 @@ describe('GET /api/paper-trader/books', () => {
   });
 });
 
+describe('the table’s totals', () => {
+  it('the average trade of several records is weighted by their trades, never a plain mean of averages', () => {
+    const c = combinedClosed([
+      { trades: 49, wins: 48, realizedUsd: 3_689.26, avgBp: 785.8 },
+      { trades: 34, wins: 24, realizedUsd: 833.37, avgBp: 247.4 },
+      { trades: 0, wins: 0, realizedUsd: 0, avgBp: 0 },
+    ]);
+    expect(c).toMatchObject({ trades: 83, wins: 72 });
+    expect(c.realizedUsd).toBeCloseTo(4_522.63, 6);
+    expect(c.avgBp).toBeCloseTo((785.8 * 49 + 247.4 * 34) / 83, 9);
+    expect(combinedClosed([])).toEqual({ trades: 0, wins: 0, realizedUsd: 0, avgBp: 0 });
+  });
+});
+
 describe('the paper books table strings', () => {
   const dir = path.join(process.cwd(), 'messages');
   const locales = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
@@ -91,8 +137,9 @@ describe('the paper books table strings', () => {
     Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keysOf(v as Record<string, unknown>, `${prefix}${k}.`) : [`${prefix}${k}`]));
   const en = JSON.parse(fs.readFileSync(path.join(dir, 'en.json'), 'utf8')).paperBooks;
 
-  it('has every book described in English', () => {
+  it('has every book described in English, and a reading note only for books that exist', () => {
     for (const b of PAPER_BOOKS) expect(typeof en.tests[`b${-b.id}`]).toBe('string');
+    for (const k of Object.keys(en.reading)) expect(PAPER_BOOKS.some((b) => `b${-b.id}` === k)).toBe(true);
   });
 
   it('every locale carries the same keys, with the placeholders intact', () => {

@@ -706,6 +706,8 @@
     "off": "Spento",
     "onVenue": "Testnet Solana",
     "trades": "Operazioni (30 g)",
+    "won": "Tasso di vincita",
+    "avgTrade": "Operazione media",
     "booked": "Realizzato (30 g)",
     "open": "Aperto ora",
     "openOn": "su {notional}",
@@ -713,6 +715,7 @@
     "result": "Risultato di trading",
     "total": "Tutti i portafogli",
     "note": "Il risultato di trading è il realizzato più l’aperto. Gli interessi sono ipotizzati al 4% annuo sulla liquidità inattiva, non sono ancora guadagnati da nessuna parte e non rientrano mai nel risultato di trading.",
+    "readNote": "Un tasso di vincita non si legge mai da solo: va letto con l’operazione media e il denaro. L’operazione media è il risultato di ogni operazione dopo tutti i costi, in punti base della sua dimensione (100 bp = 1%). Un tasso vicino alla metà con una media a pochi bp da zero non è un vantaggio; un portafoglio che vende solo quando il mercato scende vince di rado, per costruzione; un portafoglio short vince spesso finché il mercato scende.",
     "error": "Impossibile caricare i portafogli: {error}",
     "tests": {
       "b3": "Strategia sui segnali; apre solo segnali provati dal registro",
@@ -726,6 +729,11 @@
       "b11": "La regola del pavimento con filtro di tendenza; la liquidità rende un 4% ipotizzato",
       "b12": "Va short su BTC ed ETH mentre scendono; la liquidità rende un 4% ipotizzato",
       "b13": "Il segnale combinato, operato solo finché è provato sopra il costo; chiusura a 60 minuti"
+    },
+    "reading": {
+      "b8": "Vende solo quando il portafoglio scende verso il suo minimo, quindi le sue chiusure sono perdite per costruzione; si giudica dal minimo che mantiene, non dal tasso di vincita.",
+      "b9": "Di nuovo la regola del minimo: vende solo quando il portafoglio scende, quindi la maggior parte delle chiusure sono perdite per costruzione.",
+      "b12": "Una scommessa che i ribassi continuino: vince finché BTC ed ETH continuano a scendere e perde quando girano. Ricalcolate da novembre 2021 a novembre 2025, le sue posizioni short hanno perso denaro nel complesso."
     }
   }
 }

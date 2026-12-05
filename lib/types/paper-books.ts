@@ -7,7 +7,8 @@ export interface PaperBookSummary {
   running: boolean;
   /** True when the book places real orders on the perp venue's Solana test network instead of simulating them. */
   venue: boolean;
-  closed: { trades: number; wins: number; realizedUsd: number; avgBp: number };
+  /** avgBp is the mean realized result per trade in bp of its notional, net of costs: a win rate means nothing without it. */
+  closed: { trades: number; wins: number; realizedUsd: number; avgBp: number; byAsset: Array<{ asset: string; trades: number; wins: number; realizedUsd: number; avgBp: number }> };
   /** Open rows marked to market net of the opening costs and funding so far, before the exit cost. */
   open: { positions: number; notionalUsd: number; openPnlUsd: number };
   /** Interest credited to the cash since the book started, which no row holds. Only for books that have it. */
