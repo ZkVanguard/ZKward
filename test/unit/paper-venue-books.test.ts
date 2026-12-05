@@ -166,6 +166,40 @@ describe('the venue and the rows hold the same position', () => {
     expect(submitMarketOrder).not.toHaveBeenCalled();
     expect(r).toEqual({ closed: [], flattened: [] });
   });
+
+  // 2026-12-04 20:31 UTC: the venue settled the short book's whole BTC short (0.31727, no fee, no order of ours);
+  // the rows kept those lots open and the book went on adding lots on top of them.
+  it('lots the venue closed itself close at its own fill, oldest first; the lots it still holds stay open', async () => {
+    const short = (id: string, size: number, ageH: number, entryPrice: number) =>
+      lot(id, { side: 'SHORT', size, entryPrice, openedAt: NOW - ageH * 3_600_000 });
+    const settledA = short('short_BTC_1_0', 0.0002, 30, 56_000);
+    const settledB = short('short_BTC_2_0', 0.0003, 20, 55_000);
+    const after = short('short_BTC_3_0', 0.0001, 1, 47_000);
+    getPositions.mockResolvedValue([{ symbol: 'BTC', side: 'SHORT', size: 0.0001, entryPrice: 47_000 }]);
+    getFundingHistory.mockResolvedValue([{ symbol: 'BTC', positionSize: 0.0005, payoutUsd: 0.05, atMs: NOW - 10 * 3_600_000 }]);
+    const settledAt = NOW - 2 * 3_600_000;
+    const d = deps([[]], [
+      fill('short_BTC_3_0', { side: 'open_short', size: 0.0001, price: 47_000, atMs: NOW - 3_600_000 }),
+      { clientOrderId: null, symbol: 'BTC', side: 'close_short', size: 0.0005, price: 48_458, feeUsd: 0, atMs: settledAt },
+    ]);
+    const r = await reconcileVenueBook(-12, [after, settledB, settledA], NOW, d);
+    expect(submitMarketOrder).not.toHaveBeenCalled();
+    expect(r.flattened).toEqual([]);
+    expect(r.closed.map((c) => [c.lot.orderId, c.reason])).toEqual([['short_BTC_1_0', 'venue-settlement'], ['short_BTC_2_0', 'venue-settlement']]);
+    const [a, b] = r.closed.map((c) => c.result);
+    expect(a.exitPrice).toBe(48_458);
+    expect(a.grossPnlUsd).toBeCloseTo((56_000 - 48_458) * 0.0002, 9);
+    expect(b.grossPnlUsd).toBeCloseTo((55_000 - 48_458) * 0.0003, 9);
+    expect(a.holdSeconds).toBe(28 * 3_600); // to the venue's fill, not to this tick
+    expect(a.fundingUsd + b.fundingUsd).toBeCloseTo(0.05, 9); // both lots were the whole position then
+    expect(getFundingHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no closing fill of the venue’s in sight, the missing lots close at the mark rather than stay open', async () => {
+    getPositions.mockResolvedValue([]);
+    const r = await reconcileVenueBook(-12, [lot('short_ETH_1_0', { asset: 'ETH', side: 'SHORT', size: 0.5, entryPrice: 70_000 })], NOW, deps([[]], []));
+    expect(r.closed.map((c) => [c.reason, c.result.exitPrice])).toEqual([['venue-settlement', 65_000]]);
+  });
 });
 
 describe('a resting entry on the venue', () => {
@@ -193,7 +227,14 @@ describe('the signal books', () => {
       const p = await openOnVenueOrSimulate(-3, { asset: 'BTC', side: 'LONG', notionalUsd: 1000, orderId: 'paper_BTC_1', now: NOW }, simulate);
       expect(p).toMatchObject({ venue: true, entryPrice: 65_010, size: 0.01538, openFeeUsd: 0.4, slippageOpenUsd: 0 });
       expect(simulate).toHaveBeenCalledTimes(1);
-      expect(submitMarketOrder).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'BTC', side: 'LONG', reduceOnly: false, orderId: 'paper_BTC_1' }));
+      // Never a bare market order: on a thin book the venue's own bound let a sell fill 32% under the mark.
+      expect(submitMarketOrder).not.toHaveBeenCalled();
+      expect(submitLimitOrder).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'BTC', side: 'LONG', tif: 'IOC', price: '65325', reduceOnly: false, orderId: 'paper_BTC_1' }));
+      // A short lot sells no lower than the mark less the band.
+      getOrderHistory.mockResolvedValue([order('core_BTC_2', { size: 0.01538, filledSize: 0.01538 })]);
+      getFills.mockResolvedValue([fill('core_BTC_2', { side: 'open_short', size: 0.01538 })]);
+      await openOnVenueOrSimulate(-3, { asset: 'BTC', side: 'SHORT', notionalUsd: 1000, orderId: 'core_BTC_2', now: NOW }, simulate);
+      expect(submitLimitOrder).toHaveBeenLastCalledWith(expect.objectContaining({ side: 'SHORT', tif: 'IOC', price: '64675' }));
     } finally {
       delete process.env.SOLANA_PERPS_ACCOUNT;
     }

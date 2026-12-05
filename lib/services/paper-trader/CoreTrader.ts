@@ -200,8 +200,8 @@ export async function runCoreBook(book: CoreBook, now: number = Date.now(), clos
     if (lots.some((l) => !l.venue)) return { ...summary, skipped: 'moving to the venue' };
     // The rows and the venue hold the same position before anything trades.
     const rec = await reconcileVenueBook(book.portfolioId, lots, now);
-    for (const { lot, result } of rec.closed) {
-      await settleHedgeRow({ orderId: lot.orderId, pos: lot.position, result, reason: `${book.orderPrefix}-rebalance`, analytics: false });
+    for (const { lot, result, reason } of rec.closed) {
+      await settleHedgeRow({ orderId: lot.orderId, pos: lot.position, result, reason: reason ?? `${book.orderPrefix}-rebalance`, analytics: false });
       lots = lots.filter((l) => l.orderId !== lot.orderId);
       summary.sold += 1;
     }

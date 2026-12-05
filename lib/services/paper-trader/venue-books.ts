@@ -114,14 +114,22 @@ export async function settledFill(account: string, orderId: string, deps: VenueD
   throw new Error(`venue: order ${orderId} did not settle within ${FILL_WAIT_MS / 1000}s`);
 }
 
-/** Open one lot with a market order on the book's subaccount; the position is the venue's fill. */
+/** How far from the mark an entry may fill. */
+const ENTRY_BAND = 0.005;
+
+/**
+ * Open one lot with an immediate-or-cancel order bounded at the mark ± ENTRY_BAND; the position is the venue's fill,
+ * which may be part of the lot. The venue's own slippage bound on a market order counts from its best price, not
+ * the mark: on a thin book a market sell filled at $1,000 with ETH at $1,474 (2026-12-04).
+ */
 export async function venueOpenLot(portfolioId: number, asset: string, side: Side, notionalUsd: number, orderId: string, now: number): Promise<SimulatedPosition> {
   if (perpNetwork() !== 'testnet') throw new Error('venue: paper books trade the test network only');
   const actor = bookActor(portfolioId);
   const [market, mark] = await Promise.all([getMarket(asset), getMarkPrice(asset)]);
   const size = sizeForNotional(notionalUsd, mark, market.lotSize);
   if (!(size * mark >= market.minOrderUsd)) throw new Error(`venue: ${asset} lot of $${notionalUsd} is under the venue's minimum`);
-  await submitMarketOrder({ symbol: asset, side, size, reduceOnly: false, orderId, as: actor });
+  const bound = priceOnTick(mark * (side === 'LONG' ? 1 + ENTRY_BAND : 1 - ENTRY_BAND), market.tickSize, side);
+  await submitLimitOrder({ symbol: asset, side, size, price: bound, tif: 'IOC', reduceOnly: false, orderId, as: actor });
   const fill = await settledFill(actor.account, orderId);
   if (!(fill.size > 0)) throw new Error(`venue: ${asset} ${side} order ${orderId} did not fill`);
   return {
@@ -165,17 +173,25 @@ export async function venueCloseLot(portfolioId: number, pos: SimulatedPosition,
 }
 
 export interface VenueLot { orderId: string; position: SimulatedPosition }
+/** Close reason of a lot the venue closed without an order of ours. */
+export const VENUE_SETTLED = 'venue-settlement';
+const signed = (side: Side, size: number) => (side === 'LONG' ? 1 : -1) * size;
 
 /**
  * Hold the rows and the venue to the same position, before a book trades:
  *   • a lot whose close already filled on the venue (a tick that failed after sending it) comes back closed,
  *     with its fill, for the book to settle;
+ *   • a lot the venue closed itself (a settlement that deleverages the side in profit, no order of ours) comes
+ *     back closed with reason VENUE_SETTLED, oldest lots first, at the venue's own closing fills;
  *   • exposure the venue holds beyond the rows' lots (an open whose fill was never recorded) is flattened
  *     with a reduce-only market order, since no row owns it.
  */
-export async function reconcileVenueBook(portfolioId: number, lots: readonly VenueLot[], now: number, deps: VenueDeps = DEPS): Promise<{ closed: Array<{ lot: VenueLot; result: SimulatedCloseResult }>; flattened: string[] }> {
+export async function reconcileVenueBook(portfolioId: number, lots: readonly VenueLot[], now: number, deps: VenueDeps = DEPS): Promise<{ closed: Array<{ lot: VenueLot; result: SimulatedCloseResult; reason?: string }>; flattened: string[] }> {
   const actor = bookActor(portfolioId);
-  const closed: Array<{ lot: VenueLot; result: SimulatedCloseResult }> = [];
+  const closed: Array<{ lot: VenueLot; result: SimulatedCloseResult; reason?: string }> = [];
+  // One funding read for every lot closed here.
+  let payments: ReturnType<typeof getFundingHistory> | null = null;
+  const funding = { getFundingHistory: (a: string, n?: number) => (payments ??= getFundingHistory(a, n)) };
   // One read of the account's orders for every lot (a read per lot hit the venue's rate limit), and its fills only
   // when a close is found.
   const orders = lots.length ? await patiently(() => deps.getOrderHistory(actor.account, 200), deps) : [];
@@ -190,14 +206,48 @@ export async function reconcileVenueBook(portfolioId: number, lots: readonly Ven
     const size = mine.reduce((s, f) => s + f.size, 0);
     if (!(size > 0) || Math.abs(size - order.filledSize) > 1e-9 * Math.max(1, size)) continue;
     const fill = { size, price: mine.reduce((s, f) => s + f.size * f.price, 0) / size, feeUsd: mine.reduce((s, f) => s + f.feeUsd, 0) };
-    closed.push({ lot, result: closeResult(lot.position, fill, await lotFundingUsd(actor.account, lot.position, now), now) });
+    closed.push({ lot, result: closeResult(lot.position, fill, await lotFundingUsd(actor.account, lot.position, now, funding), now) });
   }
-  const open = lots.filter((l) => !closed.some((c) => c.lot.orderId === l.orderId));
+  const stillOpen = () => lots.filter((l) => !closed.some((c) => c.lot.orderId === l.orderId));
+  const positions = await patiently(() => getPositions(actor.account), deps);
+  for (const asset of new Set(stillOpen().map((l) => l.position.asset))) {
+    const mine = stillOpen().filter((l) => l.position.asset === asset).sort((a, b) => a.position.openedAt - b.position.openedAt);
+    const rowsSigned = mine.reduce((s, l) => s + signed(l.position.side, l.position.size), 0);
+    const p = positions.find((x) => x.symbol === asset);
+    const dir = Math.sign(rowsSigned);
+    let missing = Math.abs(rowsSigned) - Math.max(0, dir * (p ? signed(p.side, p.size) : 0));
+    if (dir === 0 || missing <= 1e-12) continue; // the usual case: no market read
+    const { lotSize } = await getMarket(asset);
+    if (missing < lotSize) continue;
+    // The venue's closing fills not from an order of ours, newest first: a reconciliation each tick has assigned
+    // every older one.
+    fills ??= await patiently(() => deps.getFills(actor.account, 200), deps);
+    const closing = dir > 0 ? 'close_long' : 'close_short';
+    const theirs: VenueFill[] = [];
+    for (const f of [...fills].sort((a, b) => b.atMs - a.atMs)) {
+      if (theirs.reduce((s, x) => s + x.size, 0) >= missing - lotSize / 2) break;
+      if (!f.clientOrderId && f.symbol === asset && f.side === closing) theirs.push(f);
+    }
+    const size = theirs.reduce((s, f) => s + f.size, 0);
+    // ponytail: no such fill in the newest 200 (only if ticks stopped for that long) closes at the mark; the book's
+    // value is the venue's equity either way, only the rows' split of it is then approximate.
+    const at = size > 0 ? Math.max(...theirs.map((f) => f.atMs)) : now;
+    const price = size > 0 ? theirs.reduce((s, f) => s + f.size * f.price, 0) / size : await getMarkPrice(asset);
+    const feePerUnit = size > 0 ? theirs.reduce((s, f) => s + f.feeUsd, 0) / size : 0;
+    for (const lot of mine) {
+      if (missing < lotSize / 2) break;
+      if (signed(lot.position.side, 1) !== dir) continue;
+      missing -= lot.position.size;
+      const fill = { size: lot.position.size, price, feeUsd: feePerUnit * lot.position.size };
+      closed.push({ lot, result: closeResult(lot.position, fill, await lotFundingUsd(actor.account, lot.position, at, funding), at), reason: VENUE_SETTLED });
+    }
+  }
+  const open = stillOpen();
   const flattened: string[] = [];
-  for (const p of await patiently(() => getPositions(actor.account), deps)) {
+  for (const p of positions) {
     const rows = open.filter((l) => l.position.asset === p.symbol);
-    const rowsSigned = rows.reduce((s, l) => s + (l.position.side === 'LONG' ? 1 : -1) * l.position.size, 0);
-    const venueSigned = (p.side === 'LONG' ? 1 : -1) * p.size;
+    const rowsSigned = rows.reduce((s, l) => s + signed(l.position.side, l.position.size), 0);
+    const venueSigned = signed(p.side, p.size);
     const excess = venueSigned - rowsSigned;
     const market = await getMarket(p.symbol);
     // Only exposure in the same direction as the venue's, beyond the rows', is unowned.
